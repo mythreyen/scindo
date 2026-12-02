@@ -132,6 +132,7 @@ struct RootView: View {
             icon: app?.icon,
             label: app?.name ?? "No app selected",
             selectedID: app?.id,
+            selectedApp: app,
             isScrollingVolume: controller.isScrollingVolume,
             isAttachedToEdge: controller.isAttachedToEdge,
             isDocked: controller.isDocked,
@@ -157,6 +158,14 @@ struct RootView: View {
                 } else {
                     controller.cancelVolumeScroll()
                     model.selectNext()
+                }
+            },
+            onSelectPrevious: {
+                if controller.isAppMenuOpen {
+                    controller.setAppMenu(false)
+                } else {
+                    controller.cancelVolumeScroll()
+                    model.selectPrevious()
                 }
             },
             onLongPress: {
@@ -187,6 +196,9 @@ struct RootView: View {
             }
         )
         .padding(DockController.dialPadding)
+        .onHover { isHovered in
+            controller.handleHoverChangedDirectly(inside: isHovered)
+        }
         // Fade back when idle so it stays out of the way.
         .opacity(controller.isHovering || controller.isExpanded || controller.isBubble || controller.isAppMenuOpen ? 1 : settings.idleOpacity)
         .animation(.easeInOut(duration: 0.35), value: controller.isHovering)
@@ -409,8 +421,9 @@ struct AppRow: View {
                         .lineLimit(1)
 
                     if app.hasActiveAudio {
+                        let activeTint = settings.matchAppColor ? app.themeColors.primaryColor : settings.accentTheme.primaryColor
                         if audioLevel > 0.015 {
-                            LiveVUWaveformView(level: audioLevel, tint: settings.accentTheme.primaryColor)
+                            LiveVUWaveformView(level: audioLevel, tint: activeTint)
                         } else {
                             HStack(spacing: 2.5) {
                                 Image(systemName: "waveform")
@@ -418,17 +431,17 @@ struct AppRow: View {
                                 Text("Active")
                                     .font(.system(size: 9, weight: .semibold))
                             }
-                            .foregroundStyle(Color.cyan)
+                            .foregroundStyle(activeTint)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color.cyan.opacity(0.18)))
+                            .background(Capsule().fill(activeTint.opacity(0.18)))
                         }
                     }
                 }
 
                 Slider(value: Binding(get: { app.volume }, set: onVolume), in: 0...1)
                     .controlSize(.regular)
-                    .tint(settings.accentTheme.primaryColor)
+                    .tint(settings.matchAppColor ? app.themeColors.primaryColor : settings.accentTheme.primaryColor)
                     .opacity(app.isMuted ? 0.4 : 1)
             }
 

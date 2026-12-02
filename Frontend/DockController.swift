@@ -142,6 +142,8 @@ final class DockController: ObservableObject {
     private var bubbleCollapseWorkItem: DispatchWorkItem?
     private var menuSnapWorkItem: DispatchWorkItem?
     private var volumeHapticAccumulator: Double = 0.0
+    private var lastFocusHapticIndex: Int = -1
+    private var appSwitchScrollAccumulator: Double = 0.0
 
     var mixerHeight: CGFloat {
         let rows = CGFloat(max(appCount, 1))
@@ -197,6 +199,31 @@ final class DockController: ObservableObject {
                     self.screen = NSScreen.main ?? NSScreen.screens[0]
                 }
                 self.relayout()
+            }
+            .store(in: &cancellables)
+
+        DistributedNotificationCenter.default()
+            .publisher(for: AppSettings.externalSettingsDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+                AudioPersistenceManager.shared.reloadFromDefaults()
+                let newShowAudioOnly = AudioPersistenceManager.shared.filterAudioOnly
+                if self.model.showAudioOnly != newShowAudioOnly {
+                    self.model.showAudioOnly = newShowAudioOnly
+                } else {
+                    self.model.updateFilteredApps()
+                }
+                let defaults = UserDefaults.standard
+                let newAutoTuck = defaults.bool(forKey: Keys.autoTuck)
+                if self.autoTuck != newAutoTuck {
+                    self.autoTuck = newAutoTuck
+                }
+                let newAttached = defaults.object(forKey: Keys.attached) as? Bool ?? true
+                if self.isAttachedToEdge != newAttached {
+                    self.isAttachedToEdge = newAttached
+                }
             }
             .store(in: &cancellables)
 
@@ -394,6 +421,14 @@ final class DockController: ObservableObject {
         let maxIndex = Double(max(0, model.apps.count - 1))
         let target = min(max(menuFocusedIndex + delta, 0.0), maxIndex)
 
+        let targetInt = Int(round(target))
+        if targetInt != lastFocusHapticIndex {
+            lastFocusHapticIndex = targetInt
+            if AppSettings.shared.hapticFeedback {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+            }
+        }
+
         if isInteractive {
             // Instant, razor-sharp interactive tracking (zero drag lag)
             withAnimation(.interactiveSpring(response: 0.08, dampingFraction: 0.92)) {
@@ -439,6 +474,7 @@ final class DockController: ObservableObject {
 
     func setExpanded(_ expanded: Bool) {
         guard expanded != isExpanded else { return }
+        model.isMixerExpanded = expanded
         if expanded {
             bubbleCollapseWorkItem?.cancel()
             bubbleCollapseWorkItem = nil
@@ -742,10 +778,18 @@ final class DockController: ObservableObject {
                 } else {
                     isBubble = false
                 }
+                if panel.isVisible {
+                    model.startMetering()
+                }
             }
             return
         }
         guard bubble != isBubble else { return }
+        if bubble {
+            model.stopMetering()
+        } else if panel.isVisible {
+            model.startMetering()
+        }
         if animated {
             withAnimation(.spring(response: 0.36, dampingFraction: 0.68)) {
                 isBubble = bubble
@@ -847,7 +891,46 @@ final class DockController: ObservableObject {
             }
 
             var dy = Double(event.scrollingDeltaY)
-            if event.isDirectionInvertedFromDevice { dy = -dy }
+            var dx = Double(event.scrollingDeltaX)
+            if event.isDirectionInvertedFromDevice {
+                dy = -dy
+                dx = -dx
+            }
+
+            // Quick App Switching via Gestures:
+            // 1. Holding Option key while scrolling (vertical or horizontal), OR
+            // 2. Horizontal two-finger swipe on trackpad (|dx| > |dy| * 1.35 and |dx| > 5)
+            let isOptionScroll = event.modifierFlags.contains(.option)
+            let isHorizontalSwipe = abs(dx) > max(abs(dy) * 1.35, 5.0)
+
+            if isOptionScroll || isHorizontalSwipe {
+                let delta = isHorizontalSwipe ? dx : (abs(dx) > abs(dy) ? dx : dy)
+                if event.hasPreciseScrollingDeltas {
+                    self.appSwitchScrollAccumulator += delta
+                    let threshold: Double = 18.0
+                    if abs(self.appSwitchScrollAccumulator) >= threshold {
+                        if self.appSwitchScrollAccumulator < 0 {
+                            self.model.selectNext()
+                        } else {
+                            self.model.selectPrevious()
+                        }
+                        self.appSwitchScrollAccumulator = 0.0
+                    }
+                } else {
+                    // Discrete mouse wheel notch
+                    if delta < 0 {
+                        self.model.selectNext()
+                    } else if delta > 0 {
+                        self.model.selectPrevious()
+                    }
+                }
+
+                if event.phase == .ended || event.phase == .cancelled {
+                    self.appSwitchScrollAccumulator = 0.0
+                }
+                return nil
+            }
+
             let sens = AppSettings.shared.scrollSensitivity
             let step = (event.hasPreciseScrollingDeltas ? dy / 400 : dy / 40) * sens
             let nudge = self.model.nudgeSelected(by: step)
@@ -909,10 +992,20 @@ final class DockController: ObservableObject {
             }
         }
 
-        // Hover & auto-tuck tracking (50ms interval for fluid wake/bloom)
-        let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.tick() }
+        // Hover & auto-tuck tracking (efficient 200ms timer for idle collapse)
+        let t = Timer(timeInterval: 0.20, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+    }
+
+    public func handleHoverChangedDirectly(inside: Bool) {
+        if inside != isHovering {
+            isHovering = inside
+            handleHoverChanged(inside)
+        }
+        if inside {
+            lastInside = Date()
+        }
     }
 
     private func tick() {

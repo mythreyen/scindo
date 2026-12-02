@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0CB9099EA0AB93F0A07936BE /* DockController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D77196F96A6F2B38922C9B /* DockController.swift */; };
+		0EEF756B639B9AE5D0C7120D /* SnapshotEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB9C6AA726D78C7946F6A6C /* SnapshotEnvironment.swift */; };
 		1153E0DA1C59FC1F2367C3DF /* DialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3964368267CA201FAF21286D /* DialView.swift */; };
 		1362874D972A337571E162AD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE2C9C67575FB48E7474C998 /* SettingsView.swift */; };
 		27CD9799BEA466CEEA570A74 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F26C6C84473EFFDD009E9F /* AppSettings.swift */; };
@@ -16,6 +17,7 @@
 		3D37EEAC67E3587D79B51643 /* GlobalHotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D7438709E4E7ECEDF4697E /* GlobalHotKeyManager.swift */; };
 		4D91F87D42D57FA03A881BA4 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A342C58BEA3FD6A8AA9AAFBB /* Glass.swift */; };
 		7B010D1C93A8D919882F7057 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 353703EE16EC5A9F933800B5 /* AppDelegate.swift */; };
+		85779D2AC4C830D2312D500D /* AppColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DCF10645420C4B2E08CA9F /* AppColorExtractor.swift */; };
 		8F4847364B53C77C4249F4F7 /* FloatingDialPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 433D023B26D2961379279710 /* FloatingDialPanel.swift */; };
 		B53FC9D6FEBDB67784E134CC /* SWIFT_FRONTEND_GUIDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 5005A440757F4716B386D445 /* SWIFT_FRONTEND_GUIDE.md */; };
 		BCA07A98DD035CD0AEBC866E /* RunningAppsMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FA3D924A77E1EAF2E9291B /* RunningAppsMonitor.swift */; };
@@ -34,6 +36,7 @@
 		433D023B26D2961379279710 /* FloatingDialPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingDialPanel.swift; sourceTree = "<group>"; };
 		4746583FA3C78B76C0EA6429 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		5005A440757F4716B386D445 /* SWIFT_FRONTEND_GUIDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = SWIFT_FRONTEND_GUIDE.md; sourceTree = "<group>"; };
+		7BB9C6AA726D78C7946F6A6C /* SnapshotEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotEnvironment.swift; sourceTree = "<group>"; };
 		90E3311BFCF0FF63AA272623 /* SnapshotGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotGenerator.swift; sourceTree = "<group>"; };
 		9487B3F22A13CE17B8636B2F /* VolumeDialApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VolumeDialApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		99D7438709E4E7ECEDF4697E /* GlobalHotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKeyManager.swift; sourceTree = "<group>"; };
@@ -43,6 +46,7 @@
 		BE2C9C67575FB48E7474C998 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D3D77196F96A6F2B38922C9B /* DockController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockController.swift; sourceTree = "<group>"; };
 		D8F26C6C84473EFFDD009E9F /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		E9DCF10645420C4B2E08CA9F /* AppColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorExtractor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -56,6 +60,7 @@
 				3E924A4852E27E893FBA55D6 /* RootView.swift */,
 				BE2C9C67575FB48E7474C998 /* SettingsView.swift */,
 				AA19193EAEB4AC7D384C3307 /* SettingsWindowController.swift */,
+				7BB9C6AA726D78C7946F6A6C /* SnapshotEnvironment.swift */,
 				5005A440757F4716B386D445 /* SWIFT_FRONTEND_GUIDE.md */,
 			);
 			path = Frontend;
@@ -83,6 +88,7 @@
 		5BE0BFCBBD0C1BAC2465C45B /* CoreAudioEngine */ = {
 			isa = PBXGroup;
 			children = (
+				E9DCF10645420C4B2E08CA9F /* AppColorExtractor.swift */,
 				D8F26C6C84473EFFDD009E9F /* AppSettings.swift */,
 				0A36C8CF4883CA47DE41B512 /* AudioPersistenceManager.swift */,
 				9F7CCE0E519D5446D444F82F /* AudioVolumeController.swift */,
@@ -187,6 +193,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				85779D2AC4C830D2312D500D /* AppColorExtractor.swift in Sources */,
 				7B010D1C93A8D919882F7057 /* AppDelegate.swift in Sources */,
 				27CD9799BEA466CEEA570A74 /* AppSettings.swift in Sources */,
 				F30B2D03480BE6F93556ED7D /* AudioPersistenceManager.swift in Sources */,
@@ -201,6 +208,7 @@
 				BCA07A98DD035CD0AEBC866E /* RunningAppsMonitor.swift in Sources */,
 				1362874D972A337571E162AD /* SettingsView.swift in Sources */,
 				D396D841615B46930235F4C3 /* SettingsWindowController.swift in Sources */,
+				0EEF756B639B9AE5D0C7120D /* SnapshotEnvironment.swift in Sources */,
 				D9B432FB759389D3B41FE59C /* SnapshotGenerator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

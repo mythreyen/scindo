@@ -4,7 +4,7 @@
 ### Luminous Per-App Audio Mixer for macOS
 
 <p align="center">
-  <img src="assets/scindo-hero.png" alt="Scindo - Luminous Per-App Audio Mixer for macOS" width="100%">
+  <img src="assets/scindo-banner.png" alt="Scindo - The Tactile Volume Dial for macOS" width="100%">
 </p>
 
 [![macOS 14.2+](https://img.shields.io/badge/macOS-14.2%2B%20(Sonoma)-black?style=flat-square&logo=apple)](https://www.apple.com/macos/sonoma/)
@@ -20,33 +20,60 @@
 
 ---
 
+## 🎬 Product Film
+
+<div align="center">
+  <video src="assets/scindo-product-film.mp4" width="100%" controls autoplay loop muted></video>
+  <p><i>Experience Scindo in action — Full HD 60fps Apple-style product launch film with dynamic CoreAudio process taps and adaptive liquid glass aesthetics.</i></p>
+</div>
+
+---
+
 ## 📸 Real Build Showcase
 
 <div align="center">
-  <img src="assets/scindo-features-bento.png" alt="Scindo Feature Suite: Multi-Track App Mixer, Radial Menu, and Live Equalizers" width="100%">
+  <img src="assets/scindo-hero.png" alt="Scindo Free-Floating Rotary Dial on macOS Sonoma Desktop" width="100%">
+  <p><i>Desktop Workspace: Free-floating rotary dial over active music playback with live VU metering and acoustic aura.</i></p>
 </div>
 
 <br>
 
 <div align="center">
-  <img src="assets/scindo-dial-detail.png" alt="Scindo Liquid Glass Dial Macro Detail" width="90%">
+  <img src="assets/scindo-features-bento.png" alt="Scindo Screen Edge Docking, Corner Sweep, and Auto-Tucked Resting Bubble" width="100%">
+  <p><i>Magnetic Screen Docking: 11-petal semi-circle edge arc, 8-petal corner sweep, and compact resting bubble on macOS Sonoma.</i></p>
+</div>
+
+<br>
+
+<div align="center">
+  <img src="assets/scindo-dial-detail.png" alt="Scindo Dynamic Palette Extraction: Spotify Emerald, Apple Music Coral, Arc Sunset, Discord Blurple" width="100%">
+  <p><i>Dynamic Brand Palette Extraction: Real-time illumination matching Spotify, Apple Music, Arc, and Discord.</i></p>
+</div>
+
+<br>
+
+<div align="center">
+  <img src="assets/scindo-radial-menu.png" alt="Scindo Tactile Radial Switcher with Progressive Depth-of-Field Blur" width="65%">
+  <p><i>Tactile Radial Switcher: Long-press gesture navigation blooming active audio streams with progressive focal depth.</i></p>
 </div>
 
 ---
 
 ## ✨ Key Features
 
+- **Dynamic Per-App Brand Colors**: Dial petals, acoustic aura, and volume arcs automatically illuminate with the signature brand color of whichever application is currently active (Spotify green, Apple Music coral, Arc, Discord, Chrome, etc.), with automatic Retina icon dominant color extraction for any third-party app.
 - **Per-App Audio Isolation**: Monitor, adjust, and mute volumes of running macOS applications individually without modifying master system volume.
 - **Luminous Liquid Glass Aesthetic**: Multi-layered chromatic refraction, vector caustics, and frosted depth blending organically into dynamic macOS wallpapers.
 - **Real-Time Live VU Meters**: 4-bar reactive audio equalizers and acoustic aura glow providing instantaneous RMS and peak volume feedback per process.
 - **C¹-Smooth Soft-Knee Saturation**: Built-in DSP limiter preventing harsh digital clipping and distortion when boosting volume up to 150%.
-- **Zero-Permission Global Hotkeys**: Carbon hotkeys to summon the dial (`⌥ D`), open the full mixer (`⌥ M`), or toggle mute (`⌥ ⇧ M`) without accessibility permission prompts.
+- **Zero-Permission Global Hotkeys**: Carbon hotkeys to summon the dial (`⌥ D`), open the full mixer (`⌥ M`), switch apps instantly (`⌥ →` / `⌥ ←`), or toggle mute (`⌥ ⇧ M`) without accessibility permission prompts.
 - **Smart Magnetic Edge Docking**: Drag freely or snap to screen edges and corners with auto-tuck resting bubble physics.
-- **Curved Radial App Selector**: Long-press or wheel-scroll the dial core to bloom a circular app switcher.
-- **Full App Mixer Console**: Expand the dial into a multi-track mixing console with live volume sliders, mute controls, and VU equalizers.
+- **Curved Radial App Selector**: Long-press or wheel-scroll the dial core to bloom a circular app switcher with progressive depth-of-field blur.
+- **Full App Mixer Console**: Expand the dial into a multi-track mixing console with live volume sliders, mute controls, and VU equalizers tinted in each app's signature brand hue.
 
 <div align="center">
-  <img src="assets/scindo-settings.png" alt="Scindo Preferences & Keyboard Shortcuts" width="85%">
+  <img src="assets/scindo-settings.png" alt="Scindo Native macOS Preferences Window & Appearance Customization" width="85%">
+  <p><i>Native macOS Preferences Window: Real-time visualizer canvas, dynamic palette settings, and dark glass vibrancy.</i></p>
 </div>
 
 ---
@@ -143,11 +170,11 @@ MacVolumeDialSwift/
 │   ├── SettingsWindowController.swift    # Preferences window lifecycle
 │   └── Glass.swift                       # Liquid glass shader and depth modifiers
 ├── assets/
-│   ├── scindo-hero.png                   # Hero banner: Dial & Multi-Track App Mixer
-│   ├── scindo-features-bento.png         # Feature suite: Mixer, Radial Menu & Live Equalizer
-│   ├── scindo-dial-detail.png            # Macro detail: Active app aura & volume readout
-│   ├── scindo-settings.png               # Native Preferences palette & hotkey controls
-│   └── scindo-radial-menu.png            # Curved radial application selector
+│   ├── scindo-hero.png                   # Hero banner: Liquid Glass Dial Trio Showcase
+│   ├── scindo-features-bento.png         # Capabilities Bento: Brand Colors, Radial, Engine & Docking
+│   ├── scindo-dial-detail.png            # Macro detail: Adaptive Spotify vs Apple Music brand signatures
+│   ├── scindo-settings.png               # Native Preferences palette & Appearance controls
+│   └── scindo-radial-menu.png            # Curved radial application selector with optical depth
 ├── project.yml                           # XcodeGen project specification
 └── build_and_run.sh                      # One-click build, sign, and launch script
 ```

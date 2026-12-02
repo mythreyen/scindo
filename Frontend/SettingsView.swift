@@ -31,7 +31,7 @@ struct SettingsView: View {
         var id: String { rawValue }
     }
 
-    @State private var selectedTab: SettingsTab = .general
+    @State private var selectedTab: SettingsTab
     @State private var appSearchQuery: String = ""
     @State private var showingResetAlert = false
 
@@ -40,18 +40,18 @@ struct SettingsView: View {
     @State private var previewIsMuted: Bool = false
     @State private var previewMode: PreviewMode = .expanded
 
-    init(controller: DockController) {
+    @Environment(\.isSnapshotMode) private var isSnapshotMode
+
+    init(controller: DockController, initialTab: SettingsTab = .general) {
         self.controller = controller
         self.model = controller.model
+        self._selectedTab = State(initialValue: initialTab)
     }
 
     var body: some View {
         ZStack {
             // Background Liquid Glass Backdrop
-            Color(white: 0.10).opacity(0.85)
-                .ignoresSafeArea()
-            Rectangle()
-                .fill(.ultraThinMaterial)
+            Color(red: 0.09, green: 0.10, blue: 0.14)
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -82,7 +82,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .frame(width: 680, height: 600)
+        .frame(minWidth: 680, maxWidth: .infinity, minHeight: 600, maxHeight: .infinity)
         .alert(isPresented: $showingResetAlert) {
             Alert(
                 title: Text("Reset All App Volumes?"),
@@ -227,6 +227,8 @@ struct SettingsView: View {
                         VStack(spacing: 8) {
                             shortcutRow(label: "Toggle Dial Visibility", keys: ["⌥", "D"])
                             shortcutRow(label: "Toggle App Volumes Mixer", keys: ["⌥", "M"])
+                            shortcutRow(label: "Switch to Next App", keys: ["⌥", "→"])
+                            shortcutRow(label: "Switch to Previous App", keys: ["⌥", "←"])
                             shortcutRow(label: "Selected App Volume Up (+5%)", keys: ["⌥", "↑"])
                             shortcutRow(label: "Selected App Volume Down (-5%)", keys: ["⌥", "↓"])
                             shortcutRow(label: "Toggle Mute Selected App", keys: ["⌥", "⇧", "M"])
@@ -417,10 +419,10 @@ struct SettingsView: View {
 
                         if previewMode == .expanded {
                             liveExpandedPreview
-                                .transition(.scale(scale: 0.88).combined(with: .opacity))
+                                .transition(isSnapshotMode ? .identity : .scale(scale: 0.88).combined(with: .opacity))
                         } else {
                             liveBubblePreview
-                                .transition(.scale(scale: 0.88).combined(with: .opacity))
+                                .transition(isSnapshotMode ? .identity : .scale(scale: 0.88).combined(with: .opacity))
                         }
                     }
                     .frame(height: 190)
@@ -494,6 +496,23 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                    }
+                }
+            }
+
+            // Dynamic Per-App Adaptive Colors
+            settingsCard(title: "Dynamic Per-App Colors", icon: "app.badge.checkmark.fill") {
+                VStack(alignment: .leading, spacing: 10) {
+                    toggleRow(
+                        title: "Match Selected App Color",
+                        description: "Dynamically illuminate the dial petals, aura, and glowing accents with the signature color of whichever application is currently active.",
+                        isOn: $settings.matchAppColor
+                    )
+
+                    if !settings.matchAppColor {
+                        Text("When disabled, the fixed accent theme selected below will always be used.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.secondary)
                     }
                 }
             }

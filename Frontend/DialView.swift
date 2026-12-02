@@ -13,6 +13,7 @@ struct DialView: View {
     let icon: NSImage?
     let label: String
     var selectedID: pid_t? = nil
+    var selectedApp: AudioApp? = nil
     var isScrollingVolume: Bool = false
     var isAttachedToEdge: Bool = true
     var isDocked: Bool = true
@@ -32,6 +33,7 @@ struct DialView: View {
 
     var onVolumeChange: (Double) -> Void
     var onTap: () -> Void
+    var onSelectPrevious: () -> Void = {}
     var onLongPress: () -> Void
     var onSelectApp: (pid_t) -> Void = { _ in }
     var onToggleMute: () -> Void
@@ -45,6 +47,8 @@ struct DialView: View {
     var onHideCurrentApp: () -> Void = {}
     var onResetCurrentAppVolume: () -> Void = {}
     var onOpenSettings: () -> Void = {}
+
+    @Environment(\.isSnapshotMode) private var isSnapshotMode
 
     private enum DragMode {
         case ring
@@ -66,6 +70,13 @@ struct DialView: View {
 
     private var isPressedDisc: Bool {
         dragMode == .move && !isMovingWindow
+    }
+
+    private var activeColors: AppThemeColors {
+        if AppSettings.shared.matchAppColor, let app = selectedApp {
+            return app.themeColors
+        }
+        return AppThemeColors.from(accentTheme: AppSettings.shared.accentTheme)
     }
 
     private var petalWidth: CGFloat { size * 0.058 }
@@ -104,6 +115,9 @@ struct DialView: View {
 
     var body: some View {
         ZStack {
+            // The Dial itself
+            dialCore
+
             // Curved App Selector Menu (blooms outside the dial when long pressed)
             if isAppMenuOpen && !isBubble {
                 CurvedAppMenuView(
@@ -112,23 +126,21 @@ struct DialView: View {
                     dockEdge: dockEdge,
                     isDocked: isDocked,
                     isRightSideOfScreen: isRightSideOfScreen,
+                    dialSize: size,
                     focusedIndex: menuFocusedIndex,
                     onNudgeFocus: onNudgeFocus,
                     onSnapFocus: onSnapFocus,
                     onSelectApp: onSelectApp
                 )
                 .transition(
-                    .asymmetric(
+                    isSnapshotMode ? .identity : .asymmetric(
                         insertion: .scale(scale: 0.38, anchor: .center).combined(with: .opacity),
                         removal: .scale(scale: 0.30, anchor: .center).combined(with: .opacity)
                     )
                 )
             }
-
-            // The Dial itself
-            dialCore
         }
-        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: isAppMenuOpen)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.36, dampingFraction: 0.72), value: isAppMenuOpen)
     }
 
     private var dialCore: some View {
@@ -156,15 +168,17 @@ struct DialView: View {
         }
         .frame(width: size, height: size)
         .scaleEffect((isShowingVolumeReadout ? 1.025 : (isTucked ? 0.95 : 1.0)) * CGFloat(AppSettings.shared.dialScale))
-        .animation(.spring(response: 0.36, dampingFraction: 0.68), value: isBubble)
-        .animation(.spring(response: 0.32, dampingFraction: 0.40), value: isShowingVolumeReadout)
-        .animation(.spring(response: 0.35, dampingFraction: 0.65), value: isTucked)
-        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: isAppMenuOpen)
-        .animation(.spring(response: 0.30, dampingFraction: 0.75), value: AppSettings.shared.dialScale)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.36, dampingFraction: 0.68), value: isBubble)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.32, dampingFraction: 0.40), value: isShowingVolumeReadout)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.35, dampingFraction: 0.65), value: isTucked)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.36, dampingFraction: 0.72), value: isAppMenuOpen)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.30, dampingFraction: 0.75), value: AppSettings.shared.dialScale)
         .contentShape(activeHitShape)
         .gesture(dialGesture)
         .contextMenu {
             Button(isMuted ? "Unmute" : "Mute", action: onToggleMute)
+            Button("Next App (⌥ →)", action: onTap)
+            Button("Previous App (⌥ ←)", action: onSelectPrevious)
             Button("Switch App Menu (Curved)", action: onLongPress)
             Divider()
             Button(isAttachedToEdge ? "✓ Attached to Edge (Partially Visible)" : "Attach to Edge (Partially Visible)", action: onToggleAttachedToEdge)
@@ -208,7 +222,7 @@ struct DialView: View {
             )
             .scaleEffect(1.04)
             .shadow(color: Color.white.opacity(0.4), radius: 6)
-            .transition(.opacity)
+            .transition(isSnapshotMode ? .identity : .opacity)
     }
 
     // MARK: - Petals & Smooth Docking State
@@ -352,7 +366,7 @@ struct DialView: View {
                 .fill(
                     isMuted
                         ? LinearGradient(colors: [Color.secondary.opacity(0.45), Color.secondary.opacity(0.15)], startPoint: .top, endPoint: .bottom)
-                        : AppSettings.shared.accentTheme.petalGradient
+                        : activeColors.petalGradient
                 )
                 .overlay(
                     Capsule()
@@ -361,7 +375,7 @@ struct DialView: View {
                 .shadow(
                     color: (isMuted || !isVis)
                         ? Color.clear
-                        : AppSettings.shared.accentTheme.glowColor.opacity(AppSettings.shared.glowIntensity * amount),
+                        : activeColors.glowColor.opacity(AppSettings.shared.glowIntensity * amount),
                     radius: 6,
                     x: 0,
                     y: 0
@@ -378,15 +392,18 @@ struct DialView: View {
         .offset(y: -(innerRadius + petalLength / 2))
         .rotationEffect(.degrees(state.angle))
         .animation(
-            AppSettings.shared.petalBounceEnabled
-                ? .spring(response: 0.30, dampingFraction: 0.54, blendDuration: 0.04)
-                : .easeOut(duration: 0.12),
+            isSnapshotMode ? nil : (
+                AppSettings.shared.petalBounceEnabled
+                    ? .spring(response: 0.24, dampingFraction: 0.78, blendDuration: 0.03)
+                    : .easeOut(duration: 0.12)
+            ),
             value: amount
         )
-        .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(state.staggerDelay), value: isVis)
-        .animation(.spring(response: 0.38, dampingFraction: 0.72), value: dockEdge)
-        .animation(.spring(response: 0.38, dampingFraction: 0.72), value: state.angle)
-        .animation(.easeOut(duration: 0.25), value: isMuted)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.38, dampingFraction: 0.72).delay(state.staggerDelay), value: isVis)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.38, dampingFraction: 0.72), value: dockEdge)
+        .animation(isSnapshotMode ? nil : .spring(response: 0.38, dampingFraction: 0.72), value: state.angle)
+        .animation(isSnapshotMode ? nil : .easeInOut(duration: 0.22), value: activeColors)
+        .animation(isSnapshotMode ? nil : .easeOut(duration: 0.25), value: isMuted)
     }
 
     // MARK: - Center Disc
@@ -400,11 +417,16 @@ struct DialView: View {
 
             // Translucent dark base preventing raw desktop capture flash during window moves
             Circle()
-                .fill(Color(white: 0.14, opacity: 0.65))
+                .fill(Color(white: 0.14, opacity: isBubble ? 0.65 : 0.40))
 
-            // Liquid Glass Disc Body
-            Circle()
-                .fill(.ultraThinMaterial)
+            // Liquid Glass Disc Body (in dial mode, base dial already provides refractive blur; avoids redundant double-blur passes)
+            if isBubble {
+                Circle()
+                    .fill(.ultraThinMaterial)
+            } else {
+                Circle()
+                    .fill(Color.white.opacity(0.06))
+            }
 
             // Specular sheen on the glass disc
             if AppSettings.shared.glassSpecularSheen {
@@ -445,27 +467,27 @@ struct DialView: View {
                         LinearGradient(
                             colors: [
                                 Color.white,
-                                AppSettings.shared.accentTheme.primaryColor
+                                activeColors.primaryColor
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
                         lineWidth: 1.8
                     )
-                    .shadow(color: AppSettings.shared.accentTheme.glowColor, radius: 6)
-                    .transition(.opacity)
+                    .shadow(color: activeColors.glowColor, radius: 6)
+                    .transition(isSnapshotMode ? .identity : .opacity)
             }
 
             // Audio-reactive acoustic aura that breathes with live audio
             if audioLevel > 0.02 && !isMuted && !isBubble {
                 Circle()
                     .strokeBorder(
-                        AppSettings.shared.accentTheme.primaryColor.opacity(Double(audioLevel) * 0.75),
+                        activeColors.primaryColor.opacity(Double(audioLevel) * 0.75),
                         lineWidth: 2.0
                     )
                     .scaleEffect(1.0 + CGFloat(audioLevel) * 0.10)
-                    .shadow(color: AppSettings.shared.accentTheme.glowColor.opacity(Double(audioLevel) * 0.85), radius: 8)
-                    .animation(.easeOut(duration: 0.08), value: audioLevel)
+                    .shadow(color: activeColors.glowColor.opacity(Double(audioLevel) * 0.85), radius: 8)
+                    .animation(isSnapshotMode ? nil : .easeOut(duration: 0.08), value: audioLevel)
             }
 
             // Clean, Glowing Volume Arc in Bubble Mode
@@ -487,7 +509,7 @@ struct DialView: View {
                                     Color.secondary.opacity(0.15)
                                 ] : [
                                     Color.white.opacity(0.95),
-                                    AppSettings.shared.accentTheme.primaryColor
+                                    activeColors.primaryColor
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -497,11 +519,11 @@ struct DialView: View {
                         .rotationEffect(.degrees(-90))
                         .padding(3.5)
                         .shadow(
-                            color: isMuted ? Color.clear : AppSettings.shared.accentTheme.glowColor,
+                            color: isMuted ? Color.clear : activeColors.glowColor,
                             radius: 2.5
                         )
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                .transition(isSnapshotMode ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
             }
 
             // Dynamic Content
@@ -512,11 +534,11 @@ struct DialView: View {
                         .monospacedDigit()
                         .foregroundStyle(Color.primary)
                         .shadow(color: Color.white.opacity(0.3), radius: 2)
-                        .transition(.scale(scale: 0.82).combined(with: .opacity))
+                        .transition(isSnapshotMode ? .identity : .scale(scale: 0.82).combined(with: .opacity))
                 } else if isBubble {
                     // Living animated fluid core inside the resting bubble (no logo!)
                     BubbleInteriorView(volume: volume, isMuted: isMuted)
-                        .transition(.scale(scale: 0.70).combined(with: .opacity))
+                        .transition(isSnapshotMode ? .identity : .scale(scale: 0.70).combined(with: .opacity))
                 } else if let icon {
                     Image(nsImage: icon)
                         .resizable()
@@ -526,13 +548,13 @@ struct DialView: View {
                         .shadow(color: Color.black.opacity(0.2), radius: 3, y: 2)
                         .id(selectedID ?? 0)
                         .transition(
-                            .asymmetric(
-                                insertion: .scale(scale: 0.70)
+                            isSnapshotMode ? .identity : .asymmetric(
+                                insertion: .scale(scale: 0.88)
                                     .combined(with: .opacity)
-                                    .combined(with: .offset(y: 8)),
-                                removal: .scale(scale: 1.18)
+                                    .combined(with: .offset(y: 3)),
+                                removal: .scale(scale: 0.94)
                                     .combined(with: .opacity)
-                                    .combined(with: .offset(y: -8))
+                                    .combined(with: .offset(y: -3))
                             )
                         )
                 } else {
@@ -541,18 +563,19 @@ struct DialView: View {
                         .foregroundStyle(isMuted ? Color.secondary : Color.primary)
                         .id("fallback-\(selectedID ?? 0)")
                         .transition(
-                            .asymmetric(
-                                insertion: .scale(scale: 0.70)
+                            isSnapshotMode ? .identity : .asymmetric(
+                                insertion: .scale(scale: 0.88)
                                     .combined(with: .opacity)
-                                    .combined(with: .offset(y: 8)),
-                                removal: .scale(scale: 1.18)
+                                    .combined(with: .offset(y: 3)),
+                                removal: .scale(scale: 0.94)
                                     .combined(with: .opacity)
-                                    .combined(with: .offset(y: -8))
+                                    .combined(with: .offset(y: -3))
                             )
                         )
                 }
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.65), value: isShowingVolumeReadout)
+            .animation(isSnapshotMode ? nil : .spring(response: 0.22, dampingFraction: 0.82), value: selectedID)
+            .animation(isSnapshotMode ? nil : .spring(response: 0.32, dampingFraction: 0.65), value: isShowingVolumeReadout)
         }
         .frame(
             width: innerRadius * (isBubble ? 1.25 : 1.80),
@@ -562,14 +585,14 @@ struct DialView: View {
             isShowingVolumeReadout ? 1.06 : (
                 isMovingWindow ? 0.94 : (
                     isAppMenuOpen ? 1.04 : (
-                        isPressedDisc ? 0.93 : 1.0
+                        isPressedDisc ? 0.96 : 1.0
                     )
                 )
             )
         )
         .animation(.spring(response: 0.34, dampingFraction: 0.58), value: isShowingVolumeReadout)
         .animation(.spring(response: 0.30, dampingFraction: 0.55), value: isMovingWindow)
-        .animation(.spring(response: 0.22, dampingFraction: 0.65), value: isPressedDisc)
+        .animation(.spring(response: 0.16, dampingFraction: 0.85), value: isPressedDisc)
         .animation(.spring(response: 0.36, dampingFraction: 0.72), value: isAppMenuOpen)
         .animation(.spring(response: 0.36, dampingFraction: 0.68), value: isBubble)
     }
@@ -600,11 +623,14 @@ struct DialView: View {
                             if !hasMovedSignificantly && !isMovingWindow {
                                 didTriggerLongPress = true
                                 isMovingWindow = false
+                                if AppSettings.shared.hapticFeedback {
+                                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+                                }
                                 onLongPress()
                             }
                         }
                         longPressWorkItem = item
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: item)
                     }
                 }
 
@@ -745,10 +771,6 @@ struct BubbleInteriorView: View {
     let volume: Double
     let isMuted: Bool
 
-    @State private var rotate1: Double = 0.0
-    @State private var rotate2: Double = 0.0
-    @State private var pulse: Bool = false
-
     var body: some View {
         ZStack {
             // Deep glass tint
@@ -760,49 +782,50 @@ struct BubbleInteriorView: View {
                 )
 
             if !isMuted {
-                // Subtle Aurora Layer 1: Soft Muted Ice Blue
+                // Smooth hardware-accelerated aurora color blend (zero software blur penalty, zero CPU DisplayLink wakeups)
                 Circle()
                     .fill(
-                        Color(red: 0.38, green: 0.68, blue: 0.88)
-                            .opacity(0.30 + 0.15 * volume)
+                        AngularGradient(
+                            colors: [
+                                Color(red: 0.38, green: 0.68, blue: 0.88).opacity(0.40 + 0.15 * volume),
+                                Color(red: 0.52, green: 0.48, blue: 0.76).opacity(0.35 + 0.14 * volume),
+                                Color(red: 0.25, green: 0.85, blue: 0.70).opacity(0.30 + 0.10 * volume),
+                                Color(red: 0.38, green: 0.68, blue: 0.88).opacity(0.40 + 0.15 * volume)
+                            ],
+                            center: .center,
+                            startAngle: .degrees(45),
+                            endAngle: .degrees(405)
+                        )
                     )
-                    .frame(width: 20, height: 20)
-                    .offset(x: pulse ? 4.5 : -4.5, y: pulse ? -4.0 : 4.0)
-                    .rotationEffect(.degrees(rotate1))
-                    .blur(radius: 8)
 
-                // Subtle Aurora Layer 2: Soft Muted Lavender
+                // Soft central pearl core
                 Circle()
                     .fill(
-                        Color(red: 0.52, green: 0.48, blue: 0.76)
-                            .opacity(0.25 + 0.14 * volume)
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.24 + 0.12 * volume),
+                                Color.clear
+                            ],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: 10
+                        )
                     )
-                    .frame(width: 18, height: 18)
-                    .offset(x: pulse ? -4.5 : 5.0, y: pulse ? 4.5 : -4.0)
-                    .rotationEffect(.degrees(rotate2))
-                    .blur(radius: 8)
-
-                // Subtle Aurora Layer 3: Soft Pearl Core Glow
-                Circle()
-                    .fill(
-                        Color.white
-                            .opacity(0.16 + 0.12 * volume)
-                    )
-                    .frame(width: 12, height: 12)
-                    .scaleEffect(pulse ? 1.15 : 0.85)
-                    .blur(radius: 6)
             } else {
-                // Muted state: serene, whisper-soft moonlight glow
+                // Muted state: serene moonlight glow
                 Circle()
-                    .fill(Color.white.opacity(0.10))
-                    .frame(width: 14, height: 14)
-                    .offset(x: pulse ? 2.5 : -2.5, y: pulse ? -2.5 : 2.5)
-                    .blur(radius: 6)
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.12),
+                                Color.clear
+                            ],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: 12
+                        )
+                    )
             }
-
-            // Frosted glass lens layer
-            Circle()
-                .fill(.ultraThinMaterial.opacity(0.18))
 
             // Soft specular lens highlight
             Circle()
@@ -818,19 +841,7 @@ struct BubbleInteriorView: View {
                 )
         }
         .clipShape(Circle())
-        .scaleEffect(pulse ? 1.04 : 0.96)
         .padding(8.5) // Clean margin separating the fluid core from the perimeter volume arc
-        .onAppear {
-            withAnimation(.linear(duration: 9.0).repeatForever(autoreverses: false)) {
-                rotate1 = 360
-            }
-            withAnimation(.linear(duration: 13.0).repeatForever(autoreverses: false)) {
-                rotate2 = -360
-            }
-            withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
     }
 }
 
@@ -845,12 +856,14 @@ struct CurvedAppMenuView: View {
     let dockEdge: DockEdge
     let isDocked: Bool
     let isRightSideOfScreen: Bool
+    var dialSize: CGFloat = 156
     let focusedIndex: Double
     let onNudgeFocus: (Double) -> Void
     var onSnapFocus: (Double) -> Void = { _ in }
     let onSelectApp: (pid_t) -> Void
 
-    @State private var didBloom = false
+    @Environment(\.isSnapshotMode) private var isSnapshotMode
+    @State private var didBloom = true
     @State private var dragAccumulator: CGFloat = 0
 
     private var isCorner: Bool {
@@ -877,7 +890,7 @@ struct CurvedAppMenuView: View {
         }
     }
 
-    private var angleStep: Double { isCorner ? 22.0 : 27.0 }
+    private var angleStep: Double { isCorner ? 24.0 : 32.0 }
 
     private func angle(for index: Int) -> Double {
         let relDist = Double(index) - focusedIndex
@@ -892,46 +905,42 @@ struct CurvedAppMenuView: View {
     }
 
     private func visualAttributes(for absDist: Double) -> (blur: CGFloat, scale: CGFloat, opacity: Double, isInteractive: Bool) {
-        let maxDist = isCorner ? 2.5 : 3.4
+        let maxDist = isCorner ? 2.8 : 3.6
         if absDist > maxDist {
-            return (blur: 10.0, scale: 0.50, opacity: 0.0, isInteractive: false)
+            return (blur: 8.0, scale: 0.50, opacity: 0.0, isInteractive: false)
         }
 
-        // Progressive Depth Blur (0 at center -> 1.0 at dist 1 -> 3.2 at dist 2 -> 6.5 at dist 3)
+        // Depth Blur (0 at focused & adjacent -> subtle 1.5 at dist 2)
         let blur: CGFloat
-        if absDist <= 0.4 {
+        if absDist <= 1.2 {
             blur = 0.0
-        } else if absDist <= 1.2 {
-            blur = CGFloat((absDist - 0.4) / 0.8 * 1.2)
         } else if absDist <= 2.2 {
-            blur = CGFloat(1.2 + (absDist - 1.2) / 1.0 * 2.2)
+            blur = CGFloat((absDist - 1.2) / 1.0 * 1.5)
         } else {
-            blur = CGFloat(3.4 + (absDist - 2.2) / 1.0 * 3.2)
+            blur = CGFloat(1.5 + (absDist - 2.2) / 1.0 * 2.5)
         }
 
-        // Progressive Focal Scale (1.12 at center -> 0.94 at dist 1 -> 0.80 at dist 2 -> 0.65 at dist 3)
+        // Focal Scale (1.14 at center -> 0.98 at dist 1 -> 0.88 at dist 2)
         let scale: CGFloat
         if absDist <= 1.0 {
-            scale = CGFloat(1.12 - absDist * 0.18)
+            scale = CGFloat(1.14 - absDist * 0.16)
         } else if absDist <= 2.0 {
-            scale = CGFloat(0.94 - (absDist - 1.0) * 0.14)
+            scale = CGFloat(0.98 - (absDist - 1.0) * 0.10)
         } else {
-            scale = CGFloat(0.80 - (absDist - 2.0) * 0.15)
+            scale = CGFloat(0.88 - (absDist - 2.0) * 0.12)
         }
 
-        // Progressive Opacity (1.0 at center -> 0.95 at dist 1 -> 0.72 at dist 2 -> 0.30 at dist 3)
+        // Opacity (1.0 at center -> 0.96 at dist 1 -> 0.85 at dist 2)
         let opacity: Double
-        if absDist <= 0.8 {
+        if absDist <= 1.2 {
             opacity = 1.0
-        } else if absDist <= 1.8 {
-            opacity = 1.0 - (absDist - 0.8) * 0.15
-        } else if absDist <= 2.8 {
-            opacity = 0.85 - (absDist - 1.8) / 1.0 * 0.45
+        } else if absDist <= 2.2 {
+            opacity = 1.0 - (absDist - 1.2) * 0.15
         } else {
-            opacity = 0.40 * (1.0 - (absDist - 2.8) / (maxDist - 2.8))
+            opacity = max(0.40, 0.85 - (absDist - 2.2) / 1.0 * 0.40)
         }
 
-        let isInteractive = absDist <= 2.4
+        let isInteractive = absDist <= 2.5
         return (blur: blur, scale: scale, opacity: max(0, min(1, opacity)), isInteractive: isInteractive)
     }
 
@@ -946,11 +955,13 @@ struct CurvedAppMenuView: View {
                 let isFocused = absDist < 0.45
                 let attrs = visualAttributes(for: absDist)
 
-                // Radius calculation: keeps the inner edge of EVERY node exactly 8pt
-                // from the perimeter of the dial disc (dial radius = 78pt),
+                // Radius calculation: keeps the inner edge of EVERY node cleanly spaced
+                // outside the perimeter of the dial disc (dial radius = dialSize / 2),
                 // so the entire string of apps follows the exact circular curvature of the disc.
-                let targetRadius: CGFloat = 86.0 + 19.0 * attrs.scale
-                let r = didBloom ? targetRadius : 48.0
+                let baseRadius = (dialSize * 0.5) + 38.0
+                let targetRadius: CGFloat = baseRadius + 18.0 * attrs.scale
+                let bloomed = isSnapshotMode || didBloom
+                let r = bloomed ? targetRadius : (dialSize * 0.35)
                 let pos = offset(for: ang, radius: r)
 
                 if attrs.opacity > 0.01 {
@@ -963,12 +974,12 @@ struct CurvedAppMenuView: View {
                         }
                     )
                     .offset(pos)
-                    .scaleEffect(didBloom ? attrs.scale : 0.20)
-                    .opacity(didBloom ? attrs.opacity : 0.0)
-                    .blur(radius: didBloom ? attrs.blur : 0.0)
+                    .scaleEffect(bloomed ? attrs.scale : 0.20)
+                    .opacity(bloomed ? attrs.opacity : 0.0)
+                    .blur(radius: bloomed ? attrs.blur : 0.0)
                     .allowsHitTesting(attrs.isInteractive)
                     .animation(
-                        .spring(response: 0.38, dampingFraction: 0.70)
+                        isSnapshotMode ? nil : .spring(response: 0.38, dampingFraction: 0.70)
                             .delay(min(absDist, 3.0) * 0.030),
                         value: didBloom
                     )
@@ -976,8 +987,10 @@ struct CurvedAppMenuView: View {
             }
         }
         .onAppear {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.70)) {
-                didBloom = true
+            if !isSnapshotMode {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.70)) {
+                    didBloom = true
+                }
             }
         }
         .gesture(
@@ -1052,7 +1065,12 @@ struct AppNodeButton: View {
     @State private var isHovered: Bool = false
 
     var body: some View {
-        Button(action: onSelect) {
+        Button(action: {
+            if AppSettings.shared.hapticFeedback {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+            }
+            onSelect()
+        }) {
             ZStack {
                 // Drop shadow
                 Circle()
@@ -1087,7 +1105,7 @@ struct AppNodeButton: View {
                             ? LinearGradient(
                                 colors: [
                                     Color.white,
-                                    Color(red: 0.35, green: 0.75, blue: 1.00)
+                                    app.themeColors.primaryColor
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -1105,7 +1123,7 @@ struct AppNodeButton: View {
                     .frame(width: 38, height: 38)
                     .shadow(
                         color: (isSelected || isFocused)
-                            ? Color(red: 0.35, green: 0.75, blue: 1.00).opacity(0.55)
+                            ? app.themeColors.glowColor.opacity(0.65)
                             : (isHovered ? Color.white.opacity(0.35) : Color.clear),
                         radius: 5
                     )
@@ -1127,9 +1145,9 @@ struct AppNodeButton: View {
                 // Small active selection indicator dot
                 if isSelected {
                     Circle()
-                        .fill(Color(red: 0.30, green: 0.85, blue: 1.00))
+                        .fill(app.themeColors.primaryColor)
                         .frame(width: 6, height: 6)
-                        .shadow(color: Color(red: 0.30, green: 0.85, blue: 1.00).opacity(0.8), radius: 3)
+                        .shadow(color: app.themeColors.glowColor.opacity(0.8), radius: 3)
                         .offset(x: 13, y: -13)
                 }
             }

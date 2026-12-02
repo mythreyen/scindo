@@ -112,4 +112,12 @@ public final class AudioPersistenceManager {
         defaults.removeObject(forKey: Keys.volumes)
         defaults.removeObject(forKey: Keys.muted)
     }
+
+    public func reloadFromDefaults() {
+        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        volumes = defaults.dictionary(forKey: Keys.volumes) as? [String: Double] ?? [:]
+        muted = defaults.dictionary(forKey: Keys.muted) as? [String: Bool] ?? [:]
+        hidden = Set(defaults.stringArray(forKey: Keys.hidden) ?? [])
+        filterAudioOnly = defaults.bool(forKey: Keys.filterAudioOnly)
+    }
 }
