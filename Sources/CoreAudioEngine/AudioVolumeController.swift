@@ -232,6 +232,7 @@ public final class AudioVolumeController {
                 guard bufferCount > 0 else { return noErr }
                 let smoothingStep: Float = 0.005
                 var maxBufferPeak: Float = 0.0
+                let isGainChanging = (current != effectiveTarget)
 
                 for b in 0..<bufferCount {
                     guard let inPtr = inputBuffers[b].mData?.assumingMemoryBound(to: Float32.self),
@@ -241,26 +242,56 @@ public final class AudioVolumeController {
                     let sampleCount = Int(min(inputBuffers[b].mDataByteSize, outputBuffers[b].mDataByteSize)) / MemoryLayout<Float32>.size
                     guard sampleCount > 0 else { continue }
 
-                    for i in 0..<sampleCount {
-                        if abs(current - effectiveTarget) > smoothingStep {
-                            current += (effectiveTarget > current) ? smoothingStep : -smoothingStep
-                        } else {
-                            current = effectiveTarget
+                    var i = 0
+                    if !isGainChanging && current == 1.0 {
+                        // Passthrough fast-path with peak tracking
+                        while i < sampleCount {
+                            let sample = inPtr[i]
+                            let absRaw = abs(sample)
+                            if absRaw > maxBufferPeak { maxBufferPeak = absRaw }
+                            outPtr[i] = sample
+                            i += 1
                         }
-                        let sample = inPtr[i]
-                        let absRaw = abs(sample)
-                        if absRaw > maxBufferPeak { maxBufferPeak = absRaw }
-
-                        let scaled = sample * current
-                        // Continuous soft-knee saturator to prevent harsh square-wave digital clipping on volume boost
-                        if scaled > 0.90 {
-                            let excess = scaled - 0.90
-                            outPtr[i] = 0.90 + 0.10 * (excess / (1.0 + excess))
-                        } else if scaled < -0.90 {
-                            let excess = -scaled - 0.90
-                            outPtr[i] = -(0.90 + 0.10 * (excess / (1.0 + excess)))
-                        } else {
-                            outPtr[i] = scaled
+                    } else if !isGainChanging {
+                        // Constant gain fast-path (no branch per sample)
+                        while i < sampleCount {
+                            let sample = inPtr[i]
+                            let absRaw = abs(sample)
+                            if absRaw > maxBufferPeak { maxBufferPeak = absRaw }
+                            let scaled = sample * current
+                            if scaled > 0.90 {
+                                let excess = scaled - 0.90
+                                outPtr[i] = 0.90 + 0.10 * (excess / (1.0 + excess))
+                            } else if scaled < -0.90 {
+                                let excess = -scaled - 0.90
+                                outPtr[i] = -(0.90 + 0.10 * (excess / (1.0 + excess)))
+                            } else {
+                                outPtr[i] = scaled
+                            }
+                            i += 1
+                        }
+                    } else {
+                        // Smooth transition path while volume slider is being dragged
+                        while i < sampleCount {
+                            if abs(current - effectiveTarget) > smoothingStep {
+                                current += (effectiveTarget > current) ? smoothingStep : -smoothingStep
+                            } else {
+                                current = effectiveTarget
+                            }
+                            let sample = inPtr[i]
+                            let absRaw = abs(sample)
+                            if absRaw > maxBufferPeak { maxBufferPeak = absRaw }
+                            let scaled = sample * current
+                            if scaled > 0.90 {
+                                let excess = scaled - 0.90
+                                outPtr[i] = 0.90 + 0.10 * (excess / (1.0 + excess))
+                            } else if scaled < -0.90 {
+                                let excess = -scaled - 0.90
+                                outPtr[i] = -(0.90 + 0.10 * (excess / (1.0 + excess)))
+                            } else {
+                                outPtr[i] = scaled
+                            }
+                            i += 1
                         }
                     }
                 }

@@ -29,3 +29,6 @@ Package.resolved
 *.dSYM
 *.zip
 main
+
+## Rust
+scindo-settings-rs/target/

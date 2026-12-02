@@ -6,6 +6,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
     private weak var currentController: DockController?
+    private var rustProcess: Process?
 
     private override init() {
         super.init()
@@ -14,6 +15,85 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(dockController: DockController) {
         self.currentController = dockController
 
+        if focusExistingRustSettings() {
+            return
+        }
+
+        if launchRustSettings() {
+            return
+        }
+
+        // Fallback to legacy SwiftUI settings window only if the Rust binary is unavailable
+        showLegacySwiftUISettings(dockController: dockController)
+    }
+
+    private func focusExistingRustSettings() -> Bool {
+        if let running = rustProcess, running.isRunning {
+            if let app = NSRunningApplication(processIdentifier: running.processIdentifier) {
+                app.unhide()
+                app.activate(options: [.activateAllWindows])
+                return true
+            }
+        }
+
+        if let existing = NSWorkspace.shared.runningApplications.first(where: {
+            $0.executableURL?.lastPathComponent == "scindo-settings"
+        }) {
+            existing.unhide()
+            existing.activate(options: [.activateAllWindows])
+            return true
+        }
+
+        return false
+    }
+
+    private func launchRustSettings() -> Bool {
+        guard let binaryURL = resolveRustBinaryURL() else {
+            return false
+        }
+
+        let process = Process()
+        process.executableURL = binaryURL
+        process.currentDirectoryURL = binaryURL.deletingLastPathComponent()
+
+        do {
+            try process.run()
+            self.rustProcess = process
+
+            // Activate once the winit window finishes initializing
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                NSRunningApplication(processIdentifier: process.processIdentifier)?
+                    .activate(options: [.activateAllWindows])
+            }
+            return true
+        } catch {
+            NSLog("[SettingsWindowController] Failed to launch scindo-settings: \(error)")
+            return false
+        }
+    }
+
+    private func resolveRustBinaryURL() -> URL? {
+        let fm = FileManager.default
+
+        if let aux = Bundle.main.url(forAuxiliaryExecutable: "scindo-settings"),
+           fm.isExecutableFile(atPath: aux.path) {
+            return aux
+        }
+
+        if let res = Bundle.main.url(forResource: "scindo-settings", withExtension: nil),
+           fm.isExecutableFile(atPath: res.path) {
+            return res
+        }
+
+        let devFallback = URL(fileURLWithPath: "/Users/myth/Desktop/Code/MacVolumeDialSwift/scindo-settings-rs/target/release/scindo-settings")
+        if fm.isExecutableFile(atPath: devFallback.path) {
+            return devFallback
+        }
+
+        return nil
+    }
+
+    private func showLegacySwiftUISettings(dockController: DockController) {
         if let existing = window {
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -49,6 +129,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     public func windowWillClose(_ notification: Notification) {
-        // Window remains retained in `window` property so reopening is instantaneous
+        window?.contentView = nil
+        window = nil
     }
 }

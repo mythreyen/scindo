@@ -44,6 +44,10 @@ public struct AudioApp: Identifiable, Equatable {
         bundleIdentifier.isEmpty ? name : bundleIdentifier
     }
 
+    public var themeColors: AppThemeColors {
+        AppColorExtractor.shared.themeColors(for: bundleIdentifier, name: name, icon: icon)
+    }
+
     public init(
         pid: pid_t,
         bundleIdentifier: String = "",
@@ -203,6 +207,7 @@ public final class MixerModel: ObservableObject {
 
     public func updateFilteredApps() {
         let nonHidden = rawApps.filter { !$0.isHidden }
+        let newApps: [AudioApp]
         if showAudioOnly {
             let filtered = nonHidden.filter { app in
                 app.hasActiveAudio ||
@@ -210,21 +215,31 @@ public final class MixerModel: ObservableObject {
                 app.isMuted ||
                 AudioVolumeController.isKnownMediaApp(bundleID: app.bundleIdentifier)
             }
-            self.apps = filtered.isEmpty ? nonHidden : filtered
+            newApps = filtered.isEmpty ? nonHidden : filtered
         } else {
-            self.apps = nonHidden
+            newApps = nonHidden
         }
-        self.hiddenApps = rawApps.filter { $0.isHidden }
+        if self.apps != newApps {
+            self.apps = newApps
+        }
+        let newHidden = rawApps.filter { $0.isHidden }
+        if self.hiddenApps != newHidden {
+            self.hiddenApps = newHidden
+        }
 
         if selectedID == nil || !apps.contains(where: { $0.id == selectedID }) {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) {
                 selectedID = apps.first?.id
             }
         }
     }
 
     public func select(_ id: pid_t) {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) {
+        guard selectedID != id else { return }
+        if AppSettings.shared.hapticFeedback {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+        }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) {
             selectedID = id
         }
     }
@@ -233,9 +248,16 @@ public final class MixerModel: ObservableObject {
     public func selectNext() {
         guard !apps.isEmpty else { return }
         let current = apps.firstIndex { $0.id == selected?.id } ?? -1
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) {
-            selectedID = apps[(current + 1) % apps.count].id
-        }
+        let nextIndex = (current + 1) % apps.count
+        select(apps[nextIndex].id)
+    }
+
+    /// Cycles the dial to the previous app, wrapping around at the beginning.
+    public func selectPrevious() {
+        guard !apps.isEmpty else { return }
+        let current = apps.firstIndex { $0.id == selected?.id } ?? 0
+        let prevIndex = (current - 1 + apps.count) % apps.count
+        select(apps[prevIndex].id)
     }
 
     public func setVolume(_ value: Double, for id: pid_t) {
@@ -297,11 +319,13 @@ public final class MixerModel: ObservableObject {
 
     // MARK: - Real-Time Audio Level Metering
 
+    public var isMixerExpanded: Bool = false
+
     public func startMetering() {
         guard !isMeteringActive else { return }
         isMeteringActive = true
         meterTimer?.invalidate()
-        let timer = Timer(timeInterval: 0.033, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
             self?.pollAudioLevels()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -320,13 +344,44 @@ public final class MixerModel: ObservableObject {
 
     private func pollAudioLevels() {
         guard isMeteringActive, !apps.isEmpty else { return }
+
         var updated: [pid_t: Float] = [:]
-        for app in apps {
-            let level = backend.getAudioLevel(for: app.id)
-            if level > 0.01 {
-                updated[app.id] = level
+        if isMixerExpanded {
+            for app in apps {
+                let level = backend.getAudioLevel(for: app.id)
+                if level > 0.015 {
+                    updated[app.id] = level
+                }
+            }
+        } else if let sel = selected {
+            let level = backend.getAudioLevel(for: sel.id)
+            if level > 0.02 {
+                updated[sel.id] = level
             }
         }
-        self.audioLevels = updated
+
+        // Fast path: both empty -> nothing playing, skip assignment
+        if updated.isEmpty && self.audioLevels.isEmpty {
+            return
+        }
+
+        // Check if levels changed noticeably (deadband of 0.025 to avoid micro-renders)
+        if updated.isEmpty != self.audioLevels.isEmpty || updated.count != self.audioLevels.count {
+            self.audioLevels = updated
+            return
+        }
+
+        var changed = false
+        for (pid, newLevel) in updated {
+            let oldLevel = self.audioLevels[pid] ?? 0.0
+            if abs(newLevel - oldLevel) > 0.025 {
+                changed = true
+                break
+            }
+        }
+
+        if changed {
+            self.audioLevels = updated
+        }
     }
 }

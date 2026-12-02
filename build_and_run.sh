@@ -28,6 +28,17 @@ xcodebuild -project VolumeDialApp.xcodeproj \
            build
 
 APP_PATH="./build/Build/Products/Debug/VolumeDialApp.app"
+RUST_SETTINGS_BIN="./scindo-settings-rs/target/release/scindo-settings"
+if [ ! -x "$RUST_SETTINGS_BIN" ] && command -v cargo &> /dev/null; then
+    echo "==> Building Rust scindo-settings UI..."
+    (cd scindo-settings-rs && cargo build --release)
+fi
+if [ -x "$RUST_SETTINGS_BIN" ]; then
+    echo "==> Bundling scindo-settings into $APP_PATH/Contents/MacOS/..."
+    cp "$RUST_SETTINGS_BIN" "$APP_PATH/Contents/MacOS/scindo-settings"
+    chmod +x "$APP_PATH/Contents/MacOS/scindo-settings"
+fi
+
 echo "==> Applying ad-hoc signature with CoreAudio entitlements..."
 codesign --force --deep --sign - --entitlements Config/VolumeDialApp.entitlements "$APP_PATH"
 

@@ -46,6 +46,7 @@ public final class RunningAppsMonitor: ObservableObject {
     @Published public private(set) var activeApps: [AudioAppInfo] = []
     private var cancellables = Set<AnyCancellable>()
     private var iconCache: [pid_t: NSImage] = [:]
+    private let iconLock = NSLock()
     private let refreshQueue = DispatchQueue(label: "com.volumedial.runningapps.refresh", qos: .userInitiated)
 
     private init() {
@@ -62,11 +63,20 @@ public final class RunningAppsMonitor: ObservableObject {
 
     /// Returns a crisp, high-resolution Retina icon (up to 512x512) for the application.
     public func icon(for pid: pid_t) -> NSImage? {
+        iconLock.lock()
         if let cached = iconCache[pid] {
+            iconLock.unlock()
             return cached
         }
-        guard let runningApp = NSRunningApplication(processIdentifier: pid) else { return nil }
+        iconLock.unlock()
 
+        guard let runningApp = NSRunningApplication(processIdentifier: pid) else { return nil }
+        return generateAndCacheIcon(for: runningApp)
+    }
+
+    @discardableResult
+    private func generateAndCacheIcon(for runningApp: NSRunningApplication) -> NSImage? {
+        let pid = runningApp.processIdentifier
         let rawSource: NSImage?
         if let bundleURL = runningApp.bundleURL {
             rawSource = NSWorkspace.shared.icon(forFile: bundleURL.path)
@@ -77,21 +87,21 @@ public final class RunningAppsMonitor: ObservableObject {
         guard let source = rawSource else { return nil }
 
         // Extract high-resolution 512x512 pixel representation for ultra-sharp Retina rendering
+        let iconToCache: NSImage
         var proposed = NSRect(x: 0, y: 0, width: 512, height: 512)
         if let cg = source.cgImage(forProposedRect: &proposed, context: nil, hints: nil) {
-            let crisp = NSImage(cgImage: cg, size: NSSize(width: 256, height: 256))
-            iconCache[pid] = crisp
-            return crisp
-        }
-
-        if let copy = source.copy() as? NSImage {
+            iconToCache = NSImage(cgImage: cg, size: NSSize(width: 256, height: 256))
+        } else if let copy = source.copy() as? NSImage {
             copy.size = NSSize(width: 256, height: 256)
-            iconCache[pid] = copy
-            return copy
+            iconToCache = copy
+        } else {
+            iconToCache = source
         }
 
-        iconCache[pid] = source
-        return source
+        iconLock.lock()
+        iconCache[pid] = iconToCache
+        iconLock.unlock()
+        return iconToCache
     }
 
     public func refreshApps() {
@@ -105,12 +115,11 @@ public final class RunningAppsMonitor: ObservableObject {
             $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
         }
 
-        // Clean up cache for terminated apps on main thread
+        // Clean up cache for terminated apps
         let currentPids = Set(workspaceApps.map { $0.processIdentifier })
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.iconCache = self.iconCache.filter { currentPids.contains($0.key) }
-        }
+        iconLock.lock()
+        iconCache = iconCache.filter { currentPids.contains($0.key) }
+        iconLock.unlock()
 
         // Query active CoreAudio process objects and helpers
         let activeAudio = AudioVolumeController.shared.getActiveAudioProcessInfo()
@@ -119,6 +128,14 @@ public final class RunningAppsMonitor: ObservableObject {
         var updated: [AudioAppInfo] = []
         for app in workspaceApps {
             let pid = app.processIdentifier
+
+            // Pre-warm icon on background queue for instant, zero-lag app switching
+            iconLock.lock()
+            let hasCachedIcon = (iconCache[pid] != nil)
+            iconLock.unlock()
+            if !hasCachedIcon {
+                generateAndCacheIcon(for: app)
+            }
             let name = app.localizedName ?? (app.executableURL?.lastPathComponent ?? "Unknown App")
             let bundleId = app.bundleIdentifier ?? ""
             let persistKey = !bundleId.isEmpty ? bundleId : name

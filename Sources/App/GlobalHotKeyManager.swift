@@ -12,6 +12,8 @@ final class GlobalHotKeyManager {
         case volumeUp = 1003
         case volumeDown = 1004
         case toggleMute = 1005
+        case nextApp = 1006
+        case previousApp = 1007
     }
 
     private var registeredRefs: [EventHotKeyRef] = []
@@ -92,6 +94,10 @@ final class GlobalHotKeyManager {
         let kVK_M: UInt32 = 0x29
         let kVK_UpArrow: UInt32 = 0x7E
         let kVK_DownArrow: UInt32 = 0x7D
+        let kVK_RightArrow: UInt32 = 0x7C
+        let kVK_LeftArrow: UInt32 = 0x7B
+        let kVK_RightBracket: UInt32 = 0x1E
+        let kVK_LeftBracket: UInt32 = 0x21
 
         // ⌥ + D -> Toggle Dial
         register(action: .toggleDial, keyCode: kVK_D, modifiers: optMod)
@@ -107,6 +113,14 @@ final class GlobalHotKeyManager {
 
         // ⌥ + ⇧ + M -> Toggle Mute
         register(action: .toggleMute, keyCode: kVK_M, modifiers: optShiftMod)
+
+        // ⌥ + → (and ⌥ + ]) -> Next App
+        register(action: .nextApp, keyCode: kVK_RightArrow, modifiers: optMod)
+        register(action: .nextApp, keyCode: kVK_RightBracket, modifiers: optMod)
+
+        // ⌥ + ← (and ⌥ + [) -> Previous App
+        register(action: .previousApp, keyCode: kVK_LeftArrow, modifiers: optMod)
+        register(action: .previousApp, keyCode: kVK_LeftBracket, modifiers: optMod)
 
         isRegistered = true
     }
@@ -167,6 +181,20 @@ final class GlobalHotKeyManager {
             case .toggleMute:
                 if let selected = controller.model.selected {
                     controller.model.toggleMute(for: selected.id)
+                }
+
+            case .nextApp:
+                controller.cancelVolumeScroll()
+                controller.model.selectNext()
+                if !controller.panel.isVisible {
+                    controller.show()
+                }
+
+            case .previousApp:
+                controller.cancelVolumeScroll()
+                controller.model.selectPrevious()
+                if !controller.panel.isVisible {
+                    controller.show()
                 }
             }
         }
