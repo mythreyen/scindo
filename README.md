@@ -1,6 +1,6 @@
 <div align="center">
 
-# Scindo 🎛️✨
+# Scindo
 ### Luminous Per-App Audio Mixer for macOS
 
 <p align="center">
@@ -20,16 +20,7 @@
 
 ---
 
-## 🎬 Product Film
-
-<div align="center">
-  <video src="assets/scindo-product-film.mp4" width="100%" controls autoplay loop muted></video>
-  <p><i>Experience Scindo in action — Full HD 60fps Apple-style product launch film with dynamic CoreAudio process taps and adaptive liquid glass aesthetics.</i></p>
-</div>
-
----
-
-## 📸 Real Build Showcase
+## Real Build Showcase
 
 <div align="center">
   <img src="assets/scindo-hero.png" alt="Scindo Free-Floating Rotary Dial on macOS Sonoma Desktop" width="100%">
@@ -59,7 +50,7 @@
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 - **Dynamic Per-App Brand Colors**: Dial petals, acoustic aura, and volume arcs automatically illuminate with the signature brand color of whichever application is currently active (Spotify green, Apple Music coral, Arc, Discord, Chrome, etc.), with automatic Retina icon dominant color extraction for any third-party app.
 - **Per-App Audio Isolation**: Monitor, adjust, and mute volumes of running macOS applications individually without modifying master system volume.
@@ -78,7 +69,7 @@
 
 ---
 
-## 🛠️ Requirements
+## Requirements
 
 - **macOS 14.2 (Sonoma)** or newer (required for CoreAudio `AudioHardwareCreateProcessTap`)
 - **Xcode 15.2+** with Command Line Tools
@@ -86,7 +77,7 @@
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Automated Build & Run
 Run the included build script to generate the Xcode project, compile, apply entitlements, and launch:
@@ -125,7 +116,7 @@ Run the included build script to generate the Xcode project, compile, apply enti
 
 ---
 
-## 🎮 Controls & Shortcuts
+## Controls & Shortcuts
 
 | Action | Shortcut / Gesture | Description |
 | :--- | :--- | :--- |
@@ -142,7 +133,7 @@ Run the included build script to generate the Xcode project, compile, apply enti
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 MacVolumeDialSwift/
@@ -181,6 +172,6 @@ MacVolumeDialSwift/
 
 ---
 
-## 📄 License
+## License
 
 MIT License. See [LICENSE](LICENSE) for details.
